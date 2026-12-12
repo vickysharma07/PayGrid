@@ -1,0 +1,9 @@
+server:
+  port: ${PORT:8101}
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/bank_db}
+    username: ${DB_USER:bank_user}
+    password: ${DB_PASSWORD:bank_sandbox_pw}
+    hikari:
+      maximum-pool-size: ${DB_POOL:10}

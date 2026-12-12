@@ -1,0 +1,9 @@
+server:
+  port: ${PORT:8090}
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/store_db}
+    username: ${DB_USER:store_user}
+    password: ${DB_PASSWORD:store_sandbox_pw}
+    hikari:
+      maximum-pool-size: ${DB_POOL:10}

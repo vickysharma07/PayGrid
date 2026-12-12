@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Figtree Variable", ui-sans-serif, sans-serif;
+  --color-indigo-50: #eef1ff;
+  --color-indigo-600: #2748f0;
+  --color-indigo-700: #1d37c4;
+  --color-slate-50: #f6f7fb;
+  --color-slate-900: #12151c;
+}
+
+body { background: #f3f5f9; color: #12151c; font-family: var(--font-sans); }
+:focus-visible { outline: 3px solid #2748f0; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .lift { transition: transform .18s ease, box-shadow .18s ease; }
+  .lift:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -14px rgba(18, 21, 28, .35); }
+}

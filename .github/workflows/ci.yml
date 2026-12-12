@@ -1,0 +1,61 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [paygrid-virtual-bank, paygrid-platform, novastore]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test_db
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: mvn -B verify
+        working-directory: ${{ matrix.project }}/backend
+        env:
+          TEST_DB_URL: jdbc:postgresql://localhost:5432/test_db
+
+  frontend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [paygrid-virtual-bank, paygrid-platform, novastore]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: ${{ matrix.project }}/frontend
+
+  end-to-end:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d
+      - name: Wait for services
+        run: |
+          for port in 8101 8102 8103 8080 8090; do
+            timeout 180 bash -c "until curl -fs http://127.0.0.1:$port/health >/dev/null; do sleep 3; done"
+          done
+          sleep 5
+      - run: python3 integration-tests/e2e.py
+      - if: failure()
+        run: docker compose logs --no-color

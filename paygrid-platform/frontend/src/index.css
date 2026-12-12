@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-indigo-50: #eeedff;
+  --color-indigo-600: #5240f0;
+  --color-indigo-700: #3f2fd0;
+  --color-slate-50: #f5f7fb;
+  --color-slate-900: #0c1626;
+}
+
+body { background: #f5f7fb; color: #0c1626; font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 3px solid #5240f0; outline-offset: 2px; }

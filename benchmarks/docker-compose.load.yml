@@ -1,0 +1,10 @@
+# Load-test override only: raises the rate and velocity limits that would otherwise reject the traffic.
+services:
+  bank-nova:
+    environment: { RATE_LIMIT_PER_MINUTE: 1000000 }
+  bank-vertex:
+    environment: { RATE_LIMIT_PER_MINUTE: 1000000 }
+  bank-atlas:
+    environment: { RATE_LIMIT_PER_MINUTE: 1000000 }
+  platform:
+    environment: { RATE_LIMIT_PER_MINUTE: 1000000, RISK_VELOCITY_LIMIT: 1000000 }

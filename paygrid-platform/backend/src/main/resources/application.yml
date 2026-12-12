@@ -1,0 +1,9 @@
+server:
+  port: ${PORT:8080}
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/paygrid_db}
+    username: ${DB_USER:paygrid_user}
+    password: ${DB_PASSWORD:paygrid_sandbox_pw}
+    hikari:
+      maximum-pool-size: ${DB_POOL:10}

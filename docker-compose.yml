@@ -1,0 +1,87 @@
+# All ports are bound to 127.0.0.1 because the seed passwords are public.
+name: paygrid-sandbox
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres_sandbox_pw
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      retries: 30
+  bank-nova:
+    build: ./paygrid-virtual-bank/backend
+    image: paygrid-sandbox/bank
+    restart: on-failure
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      BANK_ID: NOVA
+      PORT: 8101
+      DB_URL: jdbc:postgresql://postgres:5432/bank_db
+      BANK_SERVICE_KEY: ${BANK_SERVICE_KEY:-sandbox-service-key-change-me}
+    ports: ["127.0.0.1:8101:8101"]
+  bank-vertex:
+    build: ./paygrid-virtual-bank/backend
+    image: paygrid-sandbox/bank
+    restart: on-failure
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      BANK_ID: VERTEX
+      PORT: 8102
+      DB_URL: jdbc:postgresql://postgres:5432/bank_db
+      BANK_SERVICE_KEY: ${BANK_SERVICE_KEY:-sandbox-service-key-change-me}
+    ports: ["127.0.0.1:8102:8102"]
+  bank-atlas:
+    build: ./paygrid-virtual-bank/backend
+    image: paygrid-sandbox/bank
+    restart: on-failure
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      BANK_ID: ATLAS
+      PORT: 8103
+      DB_URL: jdbc:postgresql://postgres:5432/bank_db
+      BANK_SERVICE_KEY: ${BANK_SERVICE_KEY:-sandbox-service-key-change-me}
+    ports: ["127.0.0.1:8103:8103"]
+  platform:
+    build: ./paygrid-platform/backend
+    restart: on-failure
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/paygrid_db
+      BANK_NOVA_URL: http://bank-nova:8101
+      BANK_VERTEX_URL: http://bank-vertex:8102
+      BANK_ATLAS_URL: http://bank-atlas:8103
+      BANK_SERVICE_KEY: ${BANK_SERVICE_KEY:-sandbox-service-key-change-me}
+      SESSION_SECRET: ${SESSION_SECRET:-sandbox-session-secret-change-me}
+      SEED_SECRET_KEY: ${SEED_SECRET_KEY:-pg_test_sk_novastore_sandbox_only}
+      SEED_PUBLISHABLE_KEY: ${SEED_PUBLISHABLE_KEY:-pg_test_pk_novastore_sandbox_only}
+      SEED_WEBHOOK_SECRET: ${SEED_WEBHOOK_SECRET:-whsec_sandbox_only_change_me}
+      SEED_WEBHOOK_URL: http://store:8090/webhooks/paygrid
+      WEBHOOK_ALLOWED_HOSTS: store
+      RATE_LIMIT_PER_MINUTE: 3000
+    ports: ["127.0.0.1:8080:8080"]
+  store:
+    build: ./novastore/backend
+    restart: on-failure
+    depends_on: { postgres: { condition: service_healthy } }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/store_db
+      PAYGRID_URL: http://platform:8080
+      SEED_SECRET_KEY: ${SEED_SECRET_KEY:-pg_test_sk_novastore_sandbox_only}
+      SEED_PUBLISHABLE_KEY: ${SEED_PUBLISHABLE_KEY:-pg_test_pk_novastore_sandbox_only}
+      SEED_WEBHOOK_SECRET: ${SEED_WEBHOOK_SECRET:-whsec_sandbox_only_change_me}
+    ports: ["127.0.0.1:8090:8090"]
+  paygrid-ui:
+    build: ./paygrid-platform/frontend
+    ports: ["127.0.0.1:5173:80"]
+  bank-ui:
+    build: ./paygrid-virtual-bank/frontend
+    ports: ["127.0.0.1:5174:80"]
+  novastore-ui:
+    build: ./novastore/frontend
+    ports: ["127.0.0.1:5175:80"]
+volumes:
+  pgdata:
