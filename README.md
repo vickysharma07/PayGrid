@@ -1,69 +1,94 @@
-# PayGrid sandbox
+# PayGrid
 
-Payment orchestration sandbox: **PayGrid** (platform), **Virtual Bank** (Nova, Vertex, Atlas), **NovaStore** (shop)
-and a **checkout SDK**. All money is fictional. This is not a bank or a payment aggregator and is not production ready.
+A payment platform that takes a payment once and reconciles it every time. PayGrid routes payments across banks,
+recovers safely from timeouts, and records every rupee in a balanced ledger. This repository contains the whole system:
+the platform, three virtual banks, a demo store and a drop-in checkout script.
 
-## 1. Setup
+> **Demonstration project.** Everything runs on simulated banks with test money. It is not a bank or a payment
+> processor and is not meant to handle real payments.
 
-Extract `paygrid-complete.zip` into `C:\` so that the project is in `C:\paygrid`:
+![PayGrid home](docs/screenshots/paygrid-home.png)
 
-```powershell
-Expand-Archive "$HOME\Downloads\paygrid-complete.zip" -DestinationPath C:\ -Force
+## What is in the repository
+
+| Project | What it does |
+|---|---|
+| `paygrid-platform` | The payment platform: payments, refunds, settlements, risk checks, webhooks, merchant dashboard and admin console |
+| `paygrid-virtual-bank` | Three simulated banks (Nova, Vertex, Atlas) with accounts, transfers, statements and a failure lab for testing outages and timeouts |
+| `novastore` | A demo online store that accepts payments through PayGrid |
+| `paygrid-js-sdk` | `paygrid.js`, the script that opens hosted checkout inside any website |
+| `integration-tests` | An end-to-end test script that exercises the whole system |
+
+## Highlights
+
+- **Never charges twice.** Repeating a request returns the same payment; a changed request is rejected.
+- **Safe with slow banks.** If a bank does not answer, PayGrid asks it what happened instead of guessing or trying another bank.
+- **Balanced books.** Every transaction is written to a double-entry ledger that cannot be edited and always adds up.
+- **Reliable notifications.** Signed webhooks with replay protection, automatic retries and a delivery log.
+- **Reconciliation.** Compare PayGrid with each bank and flag every mismatch for review.
+- **Merchant dashboard.** Transactions, refunds, settlements, customers, reports with CSV export, routing, risk rules, API keys and settings.
+- **Documented API.** An OpenAPI description at `/openapi.json`, also shown inside the dashboard.
+- **Observable.** Health and readiness endpoints, Prometheus metrics and structured logs on every service.
+
+## Screenshots
+
+| Dashboard | Reports |
+|---|---|
+| ![Dashboard](docs/screenshots/paygrid-dashboard.png) | ![Reports](docs/screenshots/paygrid-reports.png) |
+
+| NovaStore | Virtual bank |
+|---|---|
+| ![NovaStore](docs/screenshots/novastore-home.png) | ![Virtual bank](docs/screenshots/bank-accounts.png) |
+
+## Architecture
+
+```
+ Shopper's browser ──► NovaStore ──► PayGrid ──► Nova Bank / Vertex Bank / Atlas Bank
+        │                  ▲            │
+        └── hosted checkout┘            ├── PostgreSQL (ledger, payments, outbox)
+              (paygrid.js)              └── signed webhooks back to the store
 ```
 
-`-Force` overwrites an older copy of these files, including any edits you made to them.
+- **Backend:** Java 21 and Spring Boot, PostgreSQL 16, Flyway migrations.
+- **Frontend:** React 18, TypeScript, Vite and Tailwind CSS.
+- **Design notes:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for money rules, failure handling and known limitations.
 
-## 2. Run with Docker (recommended, Windows PowerShell)
+## Quick start
 
-Needs only Docker Desktop (running) and internet for the first build.
+Requirements: Docker Desktop (running) and an internet connection for the first build.
 
 ```powershell
-cd C:\paygrid
+git clone https://github.com/YOUR_NAME/paygrid.git
+cd paygrid
 docker compose up --build -d
-docker compose ps
-docker compose logs -f platform     # Ctrl+C stops following, not the app
 ```
 
-The first build downloads images and libraries and takes several minutes.
+The first build takes several minutes. Then open:
 
-| App | URL | Login |
+| App | URL | Demo login |
 |---|---|---|
 | NovaStore | http://localhost:5175 | shopper@novastore.test / shopper12345 |
 | PayGrid merchant | http://localhost:5173 | merchant@novastore.test / merchant12345 |
 | PayGrid admin | http://localhost:5173 | admin@paygrid.test / admin12345 |
-| Bank customer | http://localhost:5174 | customer@bank.test / customer12345 |
+| Virtual bank customer | http://localhost:5174 | customer@bank.test / customer12345 |
 | Bank failure lab | http://localhost:5174 | admin@bank.test / admin12345 |
 
-APIs: platform 8080, store 8090, banks 8101-8103 (`/health` on each).
-Use `localhost`, not `127.0.0.1`, in the browser (CORS allowlist).
+Stop with `docker compose down`. To also delete all data, use `docker compose down -v`.
 
-Stop: `docker compose down`. Wipe all data: `docker compose down -v`.
+## Try it
 
-## 3. Demo
+1. In NovaStore, sign in, add an item to the cart and choose **Place order**, then **Pay with PayGrid**.
+2. Pay from account `NOVA-1001` with approval code `424242`. The order becomes paid.
+3. In the PayGrid merchant dashboard, open Transactions and then Details to see the timeline, bank attempt and ledger entries.
+4. In the virtual bank, the account statement shows the debit.
+5. Back in NovaStore, open Orders and request a refund, then check the statement again.
 
-1. NovaStore: sign in, add headphones, Cart, Place order, **Pay with PayGrid**.
-2. Account `NOVA-1001`, approval code `424242`. The order becomes PAID.
-3. PayGrid merchant > Transactions > Details: timeline, bank attempt and ledger entries.
-4. Bank customer: the statement shows the debit.
-5. NovaStore > Orders > Request refund. Check the statement again.
+**A timeout without a double charge.** In the bank failure lab (Nova Bank) set `TIMEOUT_AFTER_COMMIT` with a delay of 8000 ms, then pay from `NOVA-1001`.
+The payment shows *pending verification* and then *succeeded*, with a single debit. Set the mode back to `NONE` afterwards.
 
-**Timeout without double charge:** Bank failure lab (Nova Bank) > `TIMEOUT_AFTER_COMMIT`, delay 8000. Pay from NOVA-1001.
-Status shows PENDING_VERIFICATION, then SUCCEEDED, with a single debit. Set `NONE` afterwards.
+**Failover.** Choose Vertex Bank in the failure lab, set `OUTAGE`, then pay from `RAIL-1001`. The payment goes through another bank.
 
-**Failover:** choose Vertex Bank in the failure lab > `OUTAGE`. Pay from `RAIL-1001`. The payment goes through another bank.
-
-## 4. How the pieces connect
-
-| From | To | Setting | Purpose |
-|---|---|---|---|
-| NovaStore backend | PayGrid | `PAYGRID_URL`, `SEED_SECRET_KEY` | create, verify and refund payments |
-| PayGrid | NovaStore backend | `SEED_WEBHOOK_URL`, `SEED_WEBHOOK_SECRET` | signed events |
-| PayGrid | Banks | `BANK_NOVA_URL`, `BANK_VERTEX_URL`, `BANK_ATLAS_URL`, `BANK_SERVICE_KEY` | debit, status, void, refund |
-| Browser (shop) | PayGrid UI | `paygrid.js`, `SEED_PUBLISHABLE_KEY` | hosted checkout |
-
-Compose already wires all of these. Two values must match on both sides: the secret key and the webhook secret.
-
-### Connect your own website to PayGrid
+## Using PayGrid from your own website
 
 1. Register a merchant at http://localhost:5173. Create a secret and a publishable key; add a webhook URL
    (public HTTPS, or a hostname listed in the platform's `WEBHOOK_ALLOWED_HOSTS`).
@@ -80,7 +105,18 @@ Invoke-RestMethod http://localhost:8080/v1/payments -Method Post -Headers $h -Bo
    deduplicate by event id, then `GET /v1/payments/{id}` and compare status, amount, currency and order id before fulfilling.
    `novastore/backend/.../StoreApp.java` is a working example.
 
-## 5. Run without Docker (Windows)
+## API, health and metrics
+- API reference: the PayGrid dashboard has an "API docs" page; raw OpenAPI JSON at http://localhost:8080/openapi.json
+- `/health` (alive), `/ready` (database reachable), `/metrics` (Prometheus text) on every backend. Set `METRICS_TOKEN` in `.env` to require a bearer token.
+- Optional monitoring (configuration provided; not yet run by the author):
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+```
+Prometheus http://localhost:9090, Grafana http://localhost:3000 (admin / admin). The "PayGrid overview" dashboard is preloaded.
+
+
+## Running without Docker
 
 Needs JDK 21, Maven 3.9+, Node 22+ and PostgreSQL 16 (with `psql` on PATH).
 
@@ -105,7 +141,7 @@ cd novastore\frontend; npm ci; npm run dev
 If the three bank windows share one `target` folder and Maven complains, build once with `mvn -DskipTests package`
 and start each with `java -jar target\app.jar`.
 
-## 6. Tests
+## Tests
 
 End-to-end, on a freshly started stack (Python 3, no packages needed):
 
@@ -120,30 +156,20 @@ $env:TEST_DB_URL="jdbc:postgresql://localhost:5432/test_db"; $env:TEST_DB_PASSWO
 cd paygrid-platform\backend; mvn test
 ```
 
-Tests that need a database are skipped when `TEST_DB_URL` is not set. Load test: see `benchmarks/README.md`.
+The end-to-end script runs 20 checks. Tests that need a database are skipped when `TEST_DB_URL` is not set. Load test: see `benchmarks/README.md`.
 
-## 7. Push to GitHub
+## Configuration
 
-Create an empty repository on github.com, then:
+Defaults work out of the box. To change them, copy `.env.example` to `.env`. Replace every default secret before exposing the system to anyone else.
 
-```powershell
-cd C:\paygrid
-git init
-git add .
-git commit -m "PayGrid sandbox"
-git branch -M main
-git remote add origin https://github.com/YOUR_NAME/paygrid.git
-git push -u origin main
-```
-
-Open the repository's **Actions** tab to see the build and tests.
-
-## 8. Troubleshooting
+## Troubleshooting
 
 * **Port already in use:** change the left side of that port in `docker-compose.yml` (UIs and CORS assume the defaults).
 * **UI says it cannot reach the server:** `docker compose ps`, then `docker compose logs platform` (or the failing service).
-* **Maven build error:** send the full error text.
+* **Build error:** run `docker compose build --no-cache` and read the first error in the output.
 * **Changed `init.sql` or want fresh seed data:** `docker compose down -v`.
 * **Payment BLOCKED with VELOCITY:** more than 20 attempts from one account in 10 minutes; wait or use another account.
 
-See `docs/IMPLEMENTATION_STATUS.md` for what is and is not built, and `docs/ARCHITECTURE.md` for design notes.
+## Project status and limitations
+
+This is a demonstration. Notable limits: plain HTTP, built-in demo credentials, simulated banks only, and in-memory rate limiting and login lockout. The full list of what is built, what is tested and what differs from a production design is in [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

@@ -389,7 +389,7 @@ function App() {
       <footer className="bg-[#12151c] text-slate-400 text-sm">
         <div className="max-w-6xl mx-auto px-4 py-8 flex flex-wrap items-center justify-between gap-3">
           <Wordmark />
-          <p>Demo shop. Payments run on PayGrid in test mode, no real money moves.</p>
+          <p>A demo store. Payments are processed by PayGrid; no real money is used.</p>
         </div>
       </footer>
     </div>

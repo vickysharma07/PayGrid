@@ -17,10 +17,14 @@ public final class PlatformApp {
     private final PaymentService payments;
     private final MoneyService money;
     private final Webhooks webhooks;
+    private final LoginGuard guard = new LoginGuard(5, 900_000, 900_000);
+    private final String encKey;
+    private static volatile String openApiText;
     private final ScheduledExecutorService workers = Executors.newScheduledThreadPool(3);
 
     public PlatformApp(DataSource ds, Function<String, String> env) {
         this.env = env;
+        encKey = get("WEBHOOK_ENC_KEY", "sandbox-webhook-enc-key-change-me");
         db = new Db(ds);
         bank = new BankClient(Map.of(
                 "NOVA", get("BANK_NOVA_URL", "http://localhost:8101"),
@@ -34,7 +38,7 @@ public final class PlatformApp {
         payments = new PaymentService(db, bank, router, risk, get("SESSION_SECRET", "sandbox-session-secret-change-me"),
                 delay, number("STALE_PROCESSING_MS", 30000));
         money = new MoneyService(db, bank, delay);
-        webhooks = new Webhooks(db, get("WEBHOOK_ALLOWED_HOSTS", "localhost,127.0.0.1,store"));
+        webhooks = new Webhooks(db, get("WEBHOOK_ALLOWED_HOSTS", "localhost,127.0.0.1,store"), stored -> Crypto.decrypt(encKey, stored));
     }
 
     private String get(String key, String def) {
@@ -69,7 +73,7 @@ public final class PlatformApp {
         String url = get("SEED_WEBHOOK_URL", "http://localhost:8090/webhooks/paygrid");
         db.exec("INSERT INTO webhook_endpoints(id,merchant_id,url,secret) VALUES('we_seed','mer_novastore',?,?) "
                 + "ON CONFLICT (id) DO UPDATE SET url=EXCLUDED.url, secret=EXCLUDED.secret",
-                url, get("SEED_WEBHOOK_SECRET", "whsec_sandbox_only_change_me"));
+                url, Crypto.encrypt(encKey, get("SEED_WEBHOOK_SECRET", "whsec_sandbox_only_change_me")));
     }
 
     private void user(String email, String password, String merchant, String role) {
@@ -119,10 +123,15 @@ public final class PlatformApp {
         return u.str("merchant_id");
     }
 
-    private Object login(String email, String password) {
+    private Object login(String email, String password, String ip) {
+        String attempt = email + "|" + ip;
+        guard.check(attempt);
         Row u = db.one("SELECT * FROM users WHERE email=?", email);
-        if (u == null || !Crypto.checkPassword(password, u.str("password_hash")))
+        if (!Crypto.verify(password, u == null ? null : u.str("password_hash"))) {
+            guard.failure(attempt);
             throw new ApiException(401, "bad_credentials", "Wrong email or password");
+        }
+        guard.success(attempt);
         String token = Crypto.token("pgs_");
         db.exec("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?::uuid, now() + interval '8 hours')",
                 Crypto.sha256(token), u.str("id"));
@@ -148,6 +157,9 @@ public final class PlatformApp {
 
     public Router router() {
         Router r = new Router(get("CORS_ORIGINS", "http://localhost:5173,http://localhost:5175"), (int) number("RATE_LIMIT_PER_MINUTE", 600));
+        r.metrics("platform", get("METRICS_TOKEN", ""), this::businessMetrics);
+        r.get("/ready", q -> { db.one("SELECT 1 AS ok"); return Json.map("status", "READY"); });
+        r.get("/openapi.json", q -> new Router.Raw("application/json", openApi()));
 
         r.post("/v1/auth/register", q -> {
             String email = q.text("email").toLowerCase(), password = q.text("password"), name = q.text("business_name");
@@ -160,9 +172,9 @@ public final class PlatformApp {
                     throw ApiException.conflict("email already registered");
                 return null;
             });
-            return login(email, password);
+            return login(email, password, q.ip);
         });
-        r.post("/v1/auth/login", q -> login(q.text("email").toLowerCase(), q.text("password")));
+        r.post("/v1/auth/login", q -> login(q.text("email").toLowerCase(), q.text("password"), q.ip));
 
         r.get("/v1/api-keys", q -> db.query("SELECT id,type,prefix,scopes,created_at,revoked_at FROM api_keys "
                 + "WHERE merchant_id=? ORDER BY created_at DESC", dashboard(q)));
@@ -259,7 +271,7 @@ public final class PlatformApp {
             webhooks.validate(url);
             String id = "we_" + Crypto.token("").substring(0, 20);
             if (db.exec("INSERT INTO webhook_endpoints(id,merchant_id,url,secret) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
-                    id, m, url, secret) == 0) throw ApiException.conflict("endpoint already registered");
+                    id, m, url, Crypto.encrypt(encKey, secret)) == 0) throw ApiException.conflict("endpoint already registered");
             return Json.map("id", id, "url", url, "secret", secret, "note", "Shown once");
         });
         r.get("/v1/webhooks", q -> db.query("SELECT id,url,created_at FROM webhook_endpoints WHERE merchant_id=?", dashboard(q)));
@@ -272,6 +284,67 @@ public final class PlatformApp {
                     + "next_attempt_at=now() WHERE id=? AND endpoint_id IN (SELECT id FROM webhook_endpoints WHERE merchant_id=?)",
                     Long.parseLong(q.param("id")), m) == 0) throw ApiException.notFound();
             return Json.map("queued", true);
+        });
+
+        r.post("/v1/auth/password", q -> {
+            Row u = session(q);
+            String attempt = "pw|" + u.str("email") + "|" + q.ip;
+            guard.check(attempt);
+            String current = q.text("current_password"), next = q.text("new_password");
+            if (next.length() < 8) throw ApiException.invalid("password needs at least 8 characters");
+            if (!Crypto.checkPassword(current, u.str("password_hash"))) {
+                guard.failure(attempt);
+                throw ApiException.invalid("Current password is wrong");
+            }
+            guard.success(attempt);
+            String hash = Crypto.hashPassword(next);
+            db.tx(tx -> { // other sessions are signed out; this one stays
+                tx.exec("UPDATE users SET password_hash=? WHERE id=?::uuid", hash, u.str("id"));
+                tx.exec("DELETE FROM sessions WHERE user_id=?::uuid AND token_hash<>?", u.str("id"), Crypto.sha256(q.bearer()));
+                return null;
+            });
+            audit(u.str("email"), "password.change", null);
+            return Json.map("changed", true);
+        });
+        r.get("/v1/settings", q -> {
+            String m = dashboard(q);
+            Row s = db.one("SELECT id,name,fee_bps,providers,created_at FROM merchants WHERE id=?", m);
+            s.put("active_api_keys", db.one("SELECT COUNT(*) AS n FROM api_keys WHERE merchant_id=? AND revoked_at IS NULL", m).num("n"));
+            s.put("webhook_endpoints", db.one("SELECT COUNT(*) AS n FROM webhook_endpoints WHERE merchant_id=?", m).num("n"));
+            return s;
+        });
+        r.put("/v1/settings", q -> {
+            String m = dashboard(q), name = q.text("business_name");
+            if (name.length() > 100) throw ApiException.invalid("business_name is too long");
+            db.exec("UPDATE merchants SET name=? WHERE id=?", name, m);
+            audit(m, "settings.update", name);
+            return Json.map("saved", true);
+        });
+        r.get("/v1/customers", q -> db.query("SELECT instrument_last4 AS account_ending, COUNT(*) AS payments, "
+                + "COALESCE(SUM(CASE WHEN status='SUCCEEDED' THEN amount_minor ELSE 0 END),0)::bigint AS total_paid_minor, "
+                + "MAX(created_at) AS last_payment_at FROM payments WHERE merchant_id=? AND instrument_hash IS NOT NULL "
+                + "GROUP BY instrument_hash, instrument_last4 ORDER BY MAX(created_at) DESC LIMIT 100", merchant(q, "read")));
+        r.get("/v1/reports/providers", q -> db.query("SELECT a.provider, COUNT(*) AS attempts, "
+                + "COUNT(*) FILTER (WHERE a.status='SUCCEEDED') AS succeeded, COUNT(*) FILTER (WHERE a.status='DECLINED') AS declined, "
+                + "COUNT(*) FILTER (WHERE a.status NOT IN ('SUCCEEDED','DECLINED','STARTED')) AS errors, "
+                + "COALESCE(ROUND(AVG(a.latency_ms)),0)::bigint AS avg_latency_ms FROM payment_attempts a "
+                + "JOIN payments p ON p.id=a.payment_id WHERE p.merchant_id=? GROUP BY a.provider ORDER BY a.provider", merchant(q, "read")));
+        r.get("/v1/reports/failures", q -> db.query("SELECT COALESCE(failure_code,'UNKNOWN') AS reason, COUNT(*) AS count FROM payments "
+                + "WHERE merchant_id=? AND status IN ('FAILED','BLOCKED','REVIEW_REQUIRED') GROUP BY 1 ORDER BY 2 DESC LIMIT 20", merchant(q, "read")));
+        r.get("/v1/transactions.csv", q -> {
+            String[] cols = {"payment_id", "order_id", "amount_minor", "currency", "status", "provider", "failure_code", "refunded_minor", "created_at"};
+            List<Row> rows = db.query("SELECT id AS payment_id,order_id,amount_minor,currency,status,provider,failure_code,refunded_minor,created_at "
+                    + "FROM payments WHERE merchant_id=? ORDER BY created_at DESC LIMIT 5000", merchant(q, "read"));
+            StringBuilder b = new StringBuilder(String.join(",", cols)).append("\r\n");
+            for (Row row : rows) {
+                for (int i = 0; i < cols.length; i++) {
+                    if (i > 0) b.append(',');
+                    Object v = row.get(cols[i]);
+                    b.append(csvCell(v == null ? null : v.toString()));
+                }
+                b.append("\r\n");
+            }
+            return new Router.Raw("text/csv; charset=utf-8", b.toString());
         });
 
         r.get("/admin/merchants", q -> { admin(q); return db.query("SELECT id,name,fee_bps,providers,created_at FROM merchants ORDER BY created_at"); });
@@ -315,5 +388,36 @@ public final class PlatformApp {
                 + "GROUP BY journal_id, currency HAVING SUM(CASE direction WHEN 'D' THEN amount_minor ELSE -amount_minor END) <> 0) x"); });
         r.get("/admin/audit", q -> { admin(q); return db.query("SELECT actor,action,detail,created_at FROM audit_logs ORDER BY id DESC LIMIT 200"); });
         return r;
+    }
+
+    /** CSV cell escaping. A leading = + - @ is neutralised so spreadsheets do not run it as a formula. */
+    static String csvCell(String v) {
+        if (v == null) return "";
+        if (!v.isEmpty() && "=+-@\t\r".indexOf(v.charAt(0)) >= 0) v = "'" + v;
+        if (v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r")) return "\"" + v.replace("\"", "\"\"") + "\"";
+        return v;
+    }
+
+    private static String openApi() {
+        if (openApiText == null) {
+            try (var in = PlatformApp.class.getResourceAsStream("/openapi.json")) {
+                openApiText = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (Exception e) { throw new IllegalStateException("openapi.json is missing", e); }
+        }
+        return openApiText;
+    }
+
+    private String businessMetrics() {
+        StringBuilder b = new StringBuilder("# HELP paygrid_payments Payments by status.\n# TYPE paygrid_payments gauge\n");
+        for (Row r : db.query("SELECT status, COUNT(*) AS n FROM payments GROUP BY status ORDER BY status"))
+            b.append("paygrid_payments{status=\"").append(Router.esc(r.str("status"))).append("\"} ").append(r.num("n")).append('\n');
+        b.append("# HELP paygrid_outbox_unpublished Events waiting to be published.\n# TYPE paygrid_outbox_unpublished gauge\n")
+                .append("paygrid_outbox_unpublished ").append(db.one("SELECT COUNT(*) AS n FROM outbox_events WHERE published_at IS NULL").num("n")).append('\n');
+        b.append("# HELP paygrid_webhooks_dead Webhook deliveries that ran out of retries.\n# TYPE paygrid_webhooks_dead gauge\n")
+                .append("paygrid_webhooks_dead ").append(db.one("SELECT COUNT(*) AS n FROM webhook_deliveries WHERE status='DEAD'").num("n")).append('\n');
+        b.append("# HELP paygrid_provider_circuit_open 1 when the circuit for a provider is open.\n# TYPE paygrid_provider_circuit_open gauge\n");
+        for (Map<String, Object> p : router.snapshot())
+            b.append("paygrid_provider_circuit_open{provider=\"").append(p.get("provider")).append("\"} ").append("OPEN".equals(p.get("circuit")) ? 1 : 0).append('\n');
+        return b.toString();
     }
 }

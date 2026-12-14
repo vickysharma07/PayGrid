@@ -22,6 +22,7 @@ services:
       PORT: 8101
       DB_URL: jdbc:postgresql://postgres:5432/bank_db
       BANK_SERVICE_KEY: ${BANK_SERVICE_KEY:-sandbox-service-key-change-me}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
     ports: ["127.0.0.1:8101:8101"]
   bank-vertex:
     build: ./paygrid-virtual-bank/backend
@@ -33,6 +34,7 @@ services:
       PORT: 8102
       DB_URL: jdbc:postgresql://postgres:5432/bank_db
       BANK_SERVICE_KEY: ${BANK_SERVICE_KEY:-sandbox-service-key-change-me}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
     ports: ["127.0.0.1:8102:8102"]
   bank-atlas:
     build: ./paygrid-virtual-bank/backend
@@ -44,6 +46,7 @@ services:
       PORT: 8103
       DB_URL: jdbc:postgresql://postgres:5432/bank_db
       BANK_SERVICE_KEY: ${BANK_SERVICE_KEY:-sandbox-service-key-change-me}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
     ports: ["127.0.0.1:8103:8103"]
   platform:
     build: ./paygrid-platform/backend
@@ -61,6 +64,8 @@ services:
       SEED_WEBHOOK_SECRET: ${SEED_WEBHOOK_SECRET:-whsec_sandbox_only_change_me}
       SEED_WEBHOOK_URL: http://store:8090/webhooks/paygrid
       WEBHOOK_ALLOWED_HOSTS: store
+      WEBHOOK_ENC_KEY: ${WEBHOOK_ENC_KEY:-sandbox-webhook-enc-key-change-me}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
       RATE_LIMIT_PER_MINUTE: 3000
     ports: ["127.0.0.1:8080:8080"]
   store:
@@ -73,6 +78,7 @@ services:
       SEED_SECRET_KEY: ${SEED_SECRET_KEY:-pg_test_sk_novastore_sandbox_only}
       SEED_PUBLISHABLE_KEY: ${SEED_PUBLISHABLE_KEY:-pg_test_pk_novastore_sandbox_only}
       SEED_WEBHOOK_SECRET: ${SEED_WEBHOOK_SECRET:-whsec_sandbox_only_change_me}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
     ports: ["127.0.0.1:8090:8090"]
   paygrid-ui:
     build: ./paygrid-platform/frontend

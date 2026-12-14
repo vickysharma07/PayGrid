@@ -15,6 +15,8 @@ public final class BankApp {
     private final String bankId, serviceKey, corsOrigins;
     private final int rateLimit;
     private final BankService bank;
+    private final LoginGuard guard = new LoginGuard(5, 900_000, 900_000);
+    private final String metricsToken;
 
     public BankApp(DataSource ds, Function<String, String> env) {
         db = new Db(ds);
@@ -23,6 +25,7 @@ public final class BankApp {
         corsOrigins = value(env, "CORS_ORIGINS", "http://localhost:5174");
         rateLimit = Integer.parseInt(value(env, "RATE_LIMIT_PER_MINUTE", "6000"));
         bank = new BankService(db, bankId);
+        metricsToken = value(env, "METRICS_TOKEN", "");
     }
 
     private static String value(Function<String, String> env, String key, String def) {
@@ -61,6 +64,8 @@ public final class BankApp {
 
     public Router router() {
         Router r = new Router(corsOrigins, rateLimit);
+        r.metrics("bank-" + bankId.toLowerCase(), metricsToken, this::businessMetrics);
+        r.get("/ready", q -> { db.one("SELECT 1 AS ok"); return Json.map("status", "READY", "bank", bankId); });
         r.get("/internal/health", q -> { service(q); return Json.map("bank", bankId, "mode", fault().str("mode")); });
         r.post("/internal/transfers", q -> {
             service(q);
@@ -87,9 +92,9 @@ public final class BankApp {
             if (db.exec("INSERT INTO users(id,email,password_hash,role) VALUES(?::uuid,?,?,'CUSTOMER') ON CONFLICT DO NOTHING",
                     UUID.randomUUID().toString(), email, Crypto.hashPassword(password)) == 0)
                 throw ApiException.conflict("email already registered");
-            return login(email, password);
+            return login(email, password, q.ip);
         });
-        r.post("/api/login", q -> login(q.text("email").toLowerCase(), q.text("password")));
+        r.post("/api/login", q -> login(q.text("email").toLowerCase(), q.text("password"), q.ip));
 
         r.get("/api/accounts", q -> db.query("SELECT account_number,bank_id,currency,balance_minor,frozen,created_at "
                 + "FROM accounts WHERE owner_id=?::uuid ORDER BY account_number", user(q).str("id")));
@@ -143,6 +148,13 @@ public final class BankApp {
         return r;
     }
 
+    private String businessMetrics() {
+        StringBuilder b = new StringBuilder("# HELP bank_operations Bank operations by outcome.\n# TYPE bank_operations gauge\n");
+        for (Row o : db.query("SELECT outcome, COUNT(*) AS n FROM bank_operations GROUP BY outcome ORDER BY outcome"))
+            b.append("bank_operations{bank=\"").append(bankId).append("\",outcome=\"").append(Router.esc(o.str("outcome"))).append("\"} ").append(o.num("n")).append('\n');
+        return b.toString();
+    }
+
     private interface Operation { Row run(); }
 
     private Row faulty(Operation op) throws InterruptedException {
@@ -174,10 +186,15 @@ public final class BankApp {
         if (!Crypto.same(serviceKey, q.header("x-service-key"))) throw ApiException.unauthorized();
     }
 
-    private Object login(String email, String password) {
+    private Object login(String email, String password, String ip) {
+        String attempt = email + "|" + ip;
+        guard.check(attempt);
         Row u = db.one("SELECT * FROM users WHERE email=?", email);
-        if (u == null || !Crypto.checkPassword(password, u.str("password_hash")))
+        if (!Crypto.verify(password, u == null ? null : u.str("password_hash"))) {
+            guard.failure(attempt);
             throw new ApiException(401, "bad_credentials", "Wrong email or password");
+        }
+        guard.success(attempt);
         String token = Crypto.token("bt_");
         db.exec("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?::uuid, now() + interval '8 hours')",
                 Crypto.sha256(token), u.str("id"));

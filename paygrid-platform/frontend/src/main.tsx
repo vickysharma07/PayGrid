@@ -39,10 +39,10 @@ function Landing() {
       <section className="max-w-6xl mx-auto px-4 pt-12 pb-16 grid lg:grid-cols-[1.05fr_1fr] gap-12 items-center">
         <div>
           <h1 className="text-5xl sm:text-6xl font-bold leading-[1.02] tracking-[-0.03em]">Take a payment once. Reconcile it every time.</h1>
-          <p className="mt-6 text-lg text-slate-600 max-w-lg">A sandbox payment platform that never charges twice. It routes between virtual banks, recovers from timeouts and keeps a double-entry ledger of every rupee.</p>
+          <p className="mt-6 text-lg text-slate-600 max-w-lg">Payments infrastructure that never charges a customer twice. Route across banks, recover from timeouts and keep a balanced ledger of every rupee.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#/login" onClick={go('/login')} className="rounded-xl bg-indigo-600 text-white font-semibold px-6 py-3 hover:bg-indigo-700">Open the sandbox</a>
-            <a href="#/docs" onClick={go('/docs')} className="rounded-xl border border-slate-300 font-semibold px-6 py-3 hover:bg-slate-50">Read the API quick start</a>
+            <a href="#/login" onClick={go('/login')} className="rounded-xl bg-indigo-600 text-white font-semibold px-6 py-3 hover:bg-indigo-700">Open the dashboard</a>
+            <a href="#/docs" onClick={go('/docs')} className="rounded-xl border border-slate-300 font-semibold px-6 py-3 hover:bg-slate-50">Read the API guide</a>
           </div>
         </div>
         <div className="rounded-3xl bg-[#0c1626] text-slate-200 p-5 sm:p-6 text-[13px] leading-relaxed shadow-2xl shadow-indigo-900/20">
@@ -103,10 +103,10 @@ function Landing() {
       <section className="border-t border-slate-200">
         <div className="max-w-6xl mx-auto px-4 py-14 grid sm:grid-cols-2 gap-x-12">
           {[
-            ['Idempotent by default', 'A repeated request returns the same payment. A changed request is rejected.'],
+            ['Safe retries', 'Sending the same request twice returns the same payment, never a second charge.'],
             ['Failover only when it is safe', 'Banks switch only after one proves it never touched the money.'],
-            ['Double-entry ledger', 'Every journal balances, and posted entries cannot be edited.'],
-            ['Signed webhooks', 'HMAC signatures, replay protection, retries and a delivery log.'],
+            ['Balanced books', 'Every transaction is recorded in a ledger that always adds up and cannot be edited.'],
+            ['Reliable notifications', 'Signed event notifications with automatic retries and a full delivery log.'],
             ['Reconciliation', 'Compare PayGrid with the bank and flag every mismatch for review.'],
             ['Refunds and settlements', 'Refunds cannot exceed the payment or spend settled money.'],
           ].map(([t, d]) => (
@@ -117,7 +117,7 @@ function Landing() {
 
       <section className="bg-[#0c1626] text-white">
         <div className="max-w-6xl mx-auto px-4 py-14 flex flex-wrap items-center justify-between gap-6">
-          <div><h2 className="text-3xl font-bold tracking-tight">Try it with fictional money</h2><p className="text-slate-300 mt-2">Demo merchant and admin accounts are ready. Nothing here is a real bank.</p></div>
+          <div><h2 className="text-3xl font-bold tracking-tight">See it in action</h2><p className="text-slate-300 mt-2">A demo merchant account is ready to explore. This is a demonstration project, not a live bank.</p></div>
           <a href="#/login" onClick={go('/login')} className="rounded-xl bg-white text-slate-900 font-semibold px-6 py-3 hover:bg-slate-200">Sign in to the demo</a>
         </div>
       </section>
@@ -293,20 +293,115 @@ function Hooks() {
   );
 }
 
-const Docs = () => (
-  <Card title="Developer quick start">
-    <p className="text-sm mb-2">1. Your server creates a payment (secret key stays on the server):</p>
-    <pre className="bg-slate-900 text-slate-100 text-xs p-3 rounded-lg overflow-x-auto">{`POST ${API}/v1/payments
+const AUTH_LABEL = (sec: any[]) => (!sec.length ? 'none' : sec.some((x) => 'ApiKey' in x) ? 'API key or dashboard' : sec.some((x) => 'AdminSession' in x) ? 'admin' : sec.some((x) => 'CheckoutToken' in x) ? 'checkout token' : 'dashboard');
+
+function Docs() {
+  const spec = useLoad<any>(() => request(`${API}/openapi.json`));
+  const groups: Record<string, any[]> = {};
+  Object.entries<any>(spec.data?.paths ?? {}).forEach(([path, ops]) => Object.entries<any>(ops).forEach(([method, op]) => {
+    (groups[op.tags?.[0] ?? 'Other'] ??= []).push({ method: method.toUpperCase(), path, summary: op.summary, auth: AUTH_LABEL(op.security ?? []) });
+  }));
+  return (
+    <>
+      <Card title="Quick start">
+        <p className="text-sm mb-2">1. Your server creates a payment. The secret key never leaves the server:</p>
+        <pre className="bg-slate-900 text-slate-100 text-xs p-3 rounded-lg overflow-x-auto">{`POST ${API}/v1/payments
 Authorization: Bearer pg_test_sk_...
 Idempotency-Key: order_101:1
 
 {"amount_minor":249900,"currency":"INR","order_id":"order_101","payment_method":"mock_bank"}`}</pre>
-    <p className="text-sm my-2">2. The browser opens checkout with the returned session_id:</p>
-    <pre className="bg-slate-900 text-slate-100 text-xs p-3 rounded-lg overflow-x-auto">{`<script src="${window.location.origin}/paygrid.js"></script>
+        <p className="text-sm my-2">2. The browser opens checkout with the returned session_id:</p>
+        <pre className="bg-slate-900 text-slate-100 text-xs p-3 rounded-lg overflow-x-auto">{`<script src="${window.location.origin}/paygrid.js"></script>
 new PayGrid({ key: 'pg_test_pk_...', paymentSessionId: session_id }).open()`}</pre>
-    <p className="text-sm mt-2">3. Verify the <code>PayGrid-Signature</code> header (HMAC-SHA256 of <code>t.rawBody</code>), then call <code>GET /v1/payments/{'{id}'}</code> and compare amount, currency and order before fulfilling.</p>
-  </Card>
-);
+        <p className="text-sm mt-2">3. Verify the <code>PayGrid-Signature</code> header (HMAC-SHA256 of <code>t.rawBody</code>), then call <code>GET /v1/payments/{'{id}'}</code> and compare status, amount, currency and order before fulfilling.</p>
+      </Card>
+      <Card title="API reference" actions={<a className="text-sm text-indigo-700 underline" href={`${API}/openapi.json`} target="_blank" rel="noreferrer">OpenAPI JSON</a>}>
+        <p className="text-sm text-slate-600">Generated from the same OpenAPI file the server publishes, and checked against the real routes by a test. Amounts are integers in paise.</p>
+        <Notice error={spec.error} />
+      </Card>
+      {Object.entries(groups).map(([tag, rows]) => <Card key={tag} title={tag}><Table rows={rows} columns={['method', 'path', 'summary', 'auth']} /></Card>)}
+    </>
+  );
+}
+
+function Customers() {
+  const l = useLoad<any[]>(() => api('/v1/customers'));
+  return (
+    <Card title="Payers" actions={<Button kind="plain" onClick={l.reload}>Refresh</Button>}>
+      <p className="text-sm text-slate-600 mb-3">Grouped by virtual bank account. Only the last 4 characters are kept, and no personal data is stored.</p>
+      <Table rows={l.data} error={l.error} />
+    </Card>
+  );
+}
+
+function Reports() {
+  const prov = useLoad<any[]>(() => api('/v1/reports/providers'));
+  const fails = useLoad<any[]>(() => api('/v1/reports/failures'));
+  const { busy, run, notice } = useAction();
+  const download = () => run(async () => {
+    const res = await fetch(`${API}/v1/transactions.csv`, { headers: { Authorization: `Bearer ${session?.token}` } });
+    if (!res.ok) throw new Error('Export failed. Sign in again and retry.');
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement('a');
+    link.href = url; link.download = 'transactions.csv'; link.click();
+    URL.revokeObjectURL(url);
+    return 'Downloaded transactions.csv';
+  });
+  const rows = prov.data?.map((p) => ({ ...p, success_rate: p.attempts ? `${Math.round((p.succeeded / p.attempts) * 100)}%` : '—' }));
+  return (
+    <>
+      <Card title="Bank performance" actions={<Button kind="plain" onClick={prov.reload}>Refresh</Button>}>
+        <Table rows={rows} error={prov.error} columns={['provider', 'attempts', 'succeeded', 'declined', 'errors', 'success_rate', 'avg_latency_ms']} />
+        <p className="text-xs text-slate-500 mt-2">Declined means the bank said no (for example insufficient funds). Errors are timeouts or outages.</p>
+      </Card>
+      <Card title="Why payments did not complete">
+        {fails.data?.length ? <StatusBars rows={fails.data.map((f) => ({ status: f.reason, count: f.count }))} /> : <p className="text-sm text-slate-500">{fails.error || 'No failed or blocked payments.'}</p>}
+      </Card>
+      <Card title="Export" actions={<Button disabled={busy} onClick={download}>Download CSV</Button>}>
+        <p className="text-sm text-slate-600">Your latest 5,000 payments. Cells that start with a formula character are prefixed with an apostrophe so spreadsheets do not run them.</p>
+        {notice}
+      </Card>
+    </>
+  );
+}
+
+function Settings({ admin }: { admin: boolean }) {
+  const s = useLoad(() => api('/v1/settings'));
+  const rename = useAction();
+  const pw = useAction();
+  return (
+    <>
+      {!admin && (
+        <Card title="Business">
+          {s.data && (
+            <>
+              <dl className="grid sm:grid-cols-2 gap-x-8 gap-y-2 text-sm mb-4">
+                <div><dt className="text-slate-500">Merchant ID</dt><dd className="font-mono break-all">{s.data.id}</dd></div>
+                <div><dt className="text-slate-500">Platform fee (simulated)</dt><dd>{(s.data.fee_bps / 100).toFixed(2)}%</dd></div>
+                <div><dt className="text-slate-500">Enabled banks</dt><dd>{s.data.providers.split(',').join(', ')}</dd></div>
+                <div><dt className="text-slate-500">Active API keys · webhook endpoints</dt><dd>{s.data.active_api_keys} · {s.data.webhook_endpoints}</dd></div>
+              </dl>
+              <Form key={s.data.name} submit="Save name" busy={rename.busy} fields={[{ name: 'business_name', label: 'Business name', value: s.data.name }]}
+                onSubmit={(v) => rename.run(async () => { await api('/v1/settings', 'PUT', v); s.reload(); return 'Saved.'; })} />
+              {rename.notice}
+            </>
+          )}
+          <Notice error={s.error} />
+        </Card>
+      )}
+      <Card title="Change password">
+        <Form submit="Change password" busy={pw.busy} fields={[{ name: 'current_password', label: 'Current password', type: 'password' }, { name: 'new_password', label: 'New password (8+ characters)', type: 'password' }, { name: 'repeat', label: 'Repeat new password', type: 'password' }]}
+          onSubmit={(v) => pw.run(async () => {
+            if (v.new_password !== v.repeat) throw new Error('The new passwords do not match.');
+            await api('/v1/auth/password', 'POST', { current_password: v.current_password, new_password: v.new_password });
+            return 'Password changed. Your other sessions were signed out.';
+          })} />
+        {pw.notice}
+      </Card>
+      <p className="text-sm text-slate-500">Demo environment: no real money is used.</p>
+    </>
+  );
+}
 
 function Admin() {
   const reviews = useLoad(() => api('/admin/reviews'));
@@ -358,7 +453,7 @@ function Checkout({ route }: { route: string }) {
           <p className="text-3xl font-bold mb-4">{money(d.amount_minor)}</p>
           {d.status === 'CREATED' ? <>
             <Form submit={busy ? 'Processing…' : 'Pay now'} busy={busy}
-              fields={[{ name: 'account_number', label: 'Virtual bank account', value: 'NOVA-1001' }, { name: 'approval_code', label: 'Sandbox approval code', type: 'password' }]}
+              fields={[{ name: 'account_number', label: 'Virtual bank account', value: 'NOVA-1001' }, { name: 'approval_code', label: 'Approval code', type: 'password' }]}
               onSubmit={(v) => run(async () => {
                 await api(`/v1/payments/${d.payment_id}/confirm`, 'POST', { ...v, device_id: device(), country: 'IN' }, { 'X-Checkout-Token': sessionId });
                 view.reload();
@@ -383,6 +478,9 @@ const ICON: Record<string, string> = {
   '/settlements': 'M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M4 20h16',
   '/providers': 'M6 6h12v4H6zM6 14h12v4H6zM9 8h.01M9 16h.01',
   '/risk': 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  '/customers': 'M16 11a4 4 0 1 0-8 0M4 20a8 8 0 0 1 16 0',
+  '/reports': 'M5 20V10M12 20V4M19 20v-7',
+  '/settings': 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 1-2-1V5h-4v2l-2 1-2-1-2 4 2 1v2l-2 1 2 4 2-1 2 1v2h4v-2l2-1 2 1 2-4-2-1z',
   '/keys': 'M14 10a4 4 0 1 0-3 4l7 7h3v-3l-2-2v-2h-2l-1-1',
   '/webhooks': 'M8 12a4 4 0 0 1 8 0M12 16v5M5 20l3-4M19 20l-3-4',
   '/docs': 'M7 3h8l4 4v14H7zM14 3v5h5M10 13h6M10 17h6',
@@ -430,15 +528,17 @@ function App() {
   if (route.startsWith('/checkout/')) return <Checkout route={route} />;
   if (!user) return route === '/login' ? <Login done={sign} /> : route === '/docs' ? <div className="max-w-3xl mx-auto p-6"><TestBanner /><a href="#/" className="underline text-sm">← Back</a><div className="mt-4"><Docs /></div></div> : <Landing />;
   const admin = user.role === 'ADMIN';
-  const links: [string, string][] = admin ? [['/admin', 'Control center'], ['/docs', 'API docs']]
-    : [['/', 'Overview'], ['/transactions', 'Transactions'], ['/refunds', 'Refunds'], ['/settlements', 'Settlements'], ['/providers', 'Routing'], ['/risk', 'Risk'], ['/keys', 'API keys'], ['/webhooks', 'Webhooks'], ['/docs', 'API docs']];
-  const titles: Record<string, string> = { '/': 'Overview', '/transactions': 'Transactions', '/refunds': 'Refunds', '/settlements': 'Settlements', '/providers': 'Routing and provider health', '/risk': 'Risk', '/keys': 'API keys', '/webhooks': 'Webhooks', '/docs': 'API docs', '/admin': 'Control center' };
+  const links: [string, string][] = admin ? [['/admin', 'Control center'], ['/settings', 'Account'], ['/docs', 'API docs']]
+    : [['/', 'Overview'], ['/transactions', 'Transactions'], ['/refunds', 'Refunds'], ['/settlements', 'Settlements'], ['/customers', 'Customers'], ['/reports', 'Reports'], ['/providers', 'Routing'], ['/risk', 'Risk'], ['/keys', 'API keys'], ['/webhooks', 'Webhooks'], ['/settings', 'Settings'], ['/docs', 'API docs']];
+  const titles: Record<string, string> = { '/': 'Overview', '/transactions': 'Transactions', '/refunds': 'Refunds', '/settlements': 'Settlements', '/providers': 'Routing and provider health', '/risk': 'Risk', '/customers': 'Customers', '/reports': 'Reports', '/settings': 'Settings', '/keys': 'API keys', '/webhooks': 'Webhooks', '/docs': 'API docs', '/admin': 'Control center' };
   const key = route.startsWith('/transactions/') ? '/transactions' : route in titles ? route : admin ? '/admin' : '/';
-  const page = route === '/docs' ? <Docs /> : admin ? <Admin />
+  const page = route === '/docs' ? <Docs /> : route === '/settings' ? <Settings admin={admin} /> : admin ? <Admin />
     : route.startsWith('/transactions/') ? <Detail id={route.split('/')[2]} />
     : route === '/transactions' ? <Transactions />
     : route === '/refunds' ? <Simple title="Refunds" path="/v1/refunds" />
     : route === '/settlements' ? <Settlements />
+    : route === '/customers' ? <Customers />
+    : route === '/reports' ? <Reports />
     : route === '/providers' ? <Providers />
     : route === '/risk' ? <Simple title="Risk decisions" path="/v1/risk-decisions" />
     : route === '/keys' ? <Keys />

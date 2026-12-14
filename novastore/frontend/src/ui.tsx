@@ -55,7 +55,7 @@ export function paise(text: string): number {
 }
 
 export const TestBanner = () => (
-  <div className="bg-amber-300 text-amber-950 text-center text-xs font-bold py-1 tracking-widest">TEST MODE · FICTIONAL MONEY ONLY</div>
+  <div className="bg-slate-900 text-slate-300 text-center text-xs py-1.5">Demo environment · no real money is used</div>
 );
 
 export const Card = ({ title, children, actions }: { title?: string; children: ReactNode; actions?: ReactNode }) => (

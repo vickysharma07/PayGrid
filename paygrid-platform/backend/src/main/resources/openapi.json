@@ -1,0 +1,1896 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "PayGrid Platform API (sandbox)",
+  "version": "0.2.0",
+  "description": "Sandbox payment platform. All money is fictional. Amounts are integers in minor units (paise). Errors use one envelope with code, message and correlation_id."
+ },
+ "servers": [
+  {
+   "url": "http://localhost:8080"
+  }
+ ],
+ "paths": {
+  "/admin/audit": {
+   "get": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Audit log",
+    "security": [
+     {
+      "AdminSession": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/health": {
+   "get": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Queues, dead webhooks and provider health",
+    "security": [
+     {
+      "AdminSession": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/ledger-check": {
+   "get": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Count of unbalanced journals (should be 0)",
+    "security": [
+     {
+      "AdminSession": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/merchants": {
+   "get": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "List merchants",
+    "security": [
+     {
+      "AdminSession": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/reconciliation": {
+   "post": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Compare PayGrid records with the banks",
+    "security": [
+     {
+      "AdminSession": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Reconciliation runs and mismatches",
+    "security": [
+     {
+      "AdminSession": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/reconciliation/items/{id}/resolve": {
+   "post": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Record how a mismatch was resolved",
+    "security": [
+     {
+      "AdminSession": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/admin/reviews": {
+   "get": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Payments waiting for risk review",
+    "security": [
+     {
+      "AdminSession": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/admin/reviews/{id}": {
+   "post": {
+    "tags": [
+     "Admin"
+    ],
+    "summary": "Approve or reject a reviewed payment",
+    "security": [
+     {
+      "AdminSession": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/health": {
+   "get": {
+    "tags": [
+     "Operations"
+    ],
+    "summary": "Liveness",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/metrics": {
+   "get": {
+    "tags": [
+     "Operations"
+    ],
+    "summary": "Prometheus metrics (Bearer METRICS_TOKEN when configured)",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/openapi.json": {
+   "get": {
+    "tags": [
+     "Operations"
+    ],
+    "summary": "This document",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/ready": {
+   "get": {
+    "tags": [
+     "Operations"
+    ],
+    "summary": "Readiness (checks the database)",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/analytics": {
+   "get": {
+    "tags": [
+     "Reporting"
+    ],
+    "summary": "Payment counts and amounts by status",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/analytics/daily": {
+   "get": {
+    "tags": [
+     "Reporting"
+    ],
+    "summary": "Successful volume for the last 14 days",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/api-keys": {
+   "get": {
+    "tags": [
+     "API keys"
+    ],
+    "summary": "List keys (hashes are never returned)",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "API keys"
+    ],
+    "summary": "Create a SECRET or PUBLISHABLE key, shown once",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/api-keys/{id}": {
+   "delete": {
+    "tags": [
+     "API keys"
+    ],
+    "summary": "Revoke a key",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/auth/login": {
+   "post": {
+    "tags": [
+     "Auth"
+    ],
+    "summary": "Sign in and get a dashboard token",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Login"
+       }
+      }
+     }
+    },
+    "description": "Five failed attempts from one address lock that email for 15 minutes (429)."
+   }
+  },
+  "/v1/auth/password": {
+   "post": {
+    "tags": [
+     "Auth"
+    ],
+    "summary": "Change the password; other sessions are signed out",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangePassword"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/auth/register": {
+   "post": {
+    "tags": [
+     "Auth"
+    ],
+    "summary": "Create a merchant and sign in",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Register"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/balance": {
+   "get": {
+    "tags": [
+     "Money"
+    ],
+    "summary": "Payable and available balance",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/checkout/sessions/{session}": {
+   "get": {
+    "tags": [
+     "Checkout"
+    ],
+    "summary": "Read the payment behind a checkout session",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "session",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "The unguessable session id is the credential."
+   }
+  },
+  "/v1/customers": {
+   "get": {
+    "tags": [
+     "Reporting"
+    ],
+    "summary": "Payers grouped by bank account (last 4 characters only)",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/payments": {
+   "post": {
+    "tags": [
+     "Payments"
+    ],
+    "summary": "Create a payment (Idempotency-Key required)",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Payment"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Same key and body returns the same result; same key with a different body returns 409."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreatePayment"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/payments/{id}": {
+   "get": {
+    "tags": [
+     "Payments"
+    ],
+    "summary": "Read a payment",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Payment"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/payments/{id}/cancel": {
+   "post": {
+    "tags": [
+     "Payments"
+    ],
+    "summary": "Cancel a payment that has not been paid",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Payment"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/payments/{id}/confirm": {
+   "post": {
+    "tags": [
+     "Checkout"
+    ],
+    "summary": "Pay with a virtual bank account",
+    "security": [
+     {
+      "CheckoutToken": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "X-Checkout-Token",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The session_id returned when the payment was created."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Confirm"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/providers": {
+   "get": {
+    "tags": [
+     "Routing"
+    ],
+    "summary": "Provider health and circuit state",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/refunds": {
+   "post": {
+    "tags": [
+     "Refunds"
+    ],
+    "summary": "Refund part or all of a payment (Idempotency-Key required)",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refund"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Same key and body returns the same result; same key with a different body returns 409."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateRefund"
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Refunds"
+    ],
+    "summary": "List refunds",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/refunds/{id}": {
+   "get": {
+    "tags": [
+     "Refunds"
+    ],
+    "summary": "Read a refund",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refund"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/reports/failures": {
+   "get": {
+    "tags": [
+     "Reporting"
+    ],
+    "summary": "Failed, blocked and review payments by reason",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/reports/providers": {
+   "get": {
+    "tags": [
+     "Reporting"
+    ],
+    "summary": "Attempts, success and latency per bank",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/risk-decisions": {
+   "get": {
+    "tags": [
+     "Risk"
+    ],
+    "summary": "Recent risk decisions",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/routing": {
+   "get": {
+    "tags": [
+     "Routing"
+    ],
+    "summary": "Read routing weights",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "Routing"
+    ],
+    "summary": "Set enabled providers and weights",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/settings": {
+   "get": {
+    "tags": [
+     "Settings"
+    ],
+    "summary": "Read merchant settings",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "Settings"
+    ],
+    "summary": "Rename the business",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/settlements": {
+   "post": {
+    "tags": [
+     "Money"
+    ],
+    "summary": "Settle the available balance (simulated)",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Money"
+    ],
+    "summary": "List settlements",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/transactions": {
+   "get": {
+    "tags": [
+     "Reporting"
+    ],
+    "summary": "List payments, paginated (page, size, status)",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/transactions.csv": {
+   "get": {
+    "tags": [
+     "Reporting"
+    ],
+    "summary": "Export payments as CSV (formula characters are neutralised)",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/transactions/{id}": {
+   "get": {
+    "tags": [
+     "Reporting"
+    ],
+    "summary": "Payment with timeline, provider attempts and ledger entries",
+    "security": [
+     {
+      "ApiKey": []
+     },
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/webhook-deliveries": {
+   "get": {
+    "tags": [
+     "Webhooks"
+    ],
+    "summary": "Delivery log",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  },
+  "/v1/webhook-deliveries/{id}/replay": {
+   "post": {
+    "tags": [
+     "Webhooks"
+    ],
+    "summary": "Queue a delivery again",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/webhooks": {
+   "post": {
+    "tags": [
+     "Webhooks"
+    ],
+    "summary": "Register an endpoint; the signing secret is shown once",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "422": {
+      "$ref": "#/components/responses/Error"
+     },
+     "409": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "description": "Private and non-HTTPS destinations are rejected."
+   },
+   "get": {
+    "tags": [
+     "Webhooks"
+    ],
+    "summary": "List endpoints",
+    "security": [
+     {
+      "Session": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success"
+     },
+     "401": {
+      "$ref": "#/components/responses/Error"
+     },
+     "403": {
+      "$ref": "#/components/responses/Error"
+     },
+     "429": {
+      "$ref": "#/components/responses/Error"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "ApiKey": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Secret key, pg_test_sk_… Server side only."
+   },
+   "Session": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Dashboard token from /v1/auth/login, pgs_…"
+   },
+   "AdminSession": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Dashboard token of an admin user."
+   },
+   "CheckoutToken": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-Checkout-Token"
+   }
+  },
+  "responses": {
+   "Error": {
+    "description": "Error",
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/Error"
+      }
+     }
+    }
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       },
+       "correlation_id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "code",
+       "message",
+       "correlation_id"
+      ]
+     }
+    },
+    "required": [
+     "error"
+    ]
+   },
+   "Register": {
+    "type": "object",
+    "properties": {
+     "business_name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "password": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "business_name",
+     "email",
+     "password"
+    ]
+   },
+   "Login": {
+    "type": "object",
+    "properties": {
+     "email": {
+      "type": "string"
+     },
+     "password": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "password"
+    ]
+   },
+   "ChangePassword": {
+    "type": "object",
+    "properties": {
+     "current_password": {
+      "type": "string"
+     },
+     "new_password": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "current_password",
+     "new_password"
+    ]
+   },
+   "CreatePayment": {
+    "type": "object",
+    "properties": {
+     "amount_minor": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "currency": {
+      "type": "string",
+      "enum": [
+       "INR"
+      ]
+     },
+     "order_id": {
+      "type": "string"
+     },
+     "payment_method": {
+      "type": "string",
+      "enum": [
+       "mock_bank"
+      ]
+     }
+    },
+    "required": [
+     "amount_minor",
+     "currency",
+     "order_id",
+     "payment_method"
+    ]
+   },
+   "Confirm": {
+    "type": "object",
+    "properties": {
+     "account_number": {
+      "type": "string"
+     },
+     "approval_code": {
+      "type": "string"
+     },
+     "device_id": {
+      "type": "string"
+     },
+     "country": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "account_number",
+     "approval_code"
+    ]
+   },
+   "CreateRefund": {
+    "type": "object",
+    "properties": {
+     "payment_id": {
+      "type": "string"
+     },
+     "amount_minor": {
+      "type": "integer",
+      "format": "int64"
+     }
+    },
+    "required": [
+     "payment_id",
+     "amount_minor"
+    ]
+   },
+   "Payment": {
+    "type": "object",
+    "properties": {
+     "payment_id": {
+      "type": "string"
+     },
+     "session_id": {
+      "type": "string"
+     },
+     "order_id": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "CREATED",
+       "PROCESSING",
+       "PENDING_VERIFICATION",
+       "SUCCEEDED",
+       "FAILED",
+       "BLOCKED",
+       "REVIEW_REQUIRED",
+       "CANCELLED"
+      ]
+     },
+     "amount_minor": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "provider": {
+      "type": "string"
+     },
+     "failure_code": {
+      "type": "string"
+     },
+     "refunded_minor": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "refund_status": {
+      "type": "string",
+      "enum": [
+       "NONE",
+       "PARTIAL",
+       "FULL"
+      ]
+     },
+     "instrument_last4": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "payment_id",
+     "status",
+     "amount_minor",
+     "currency"
+    ]
+   },
+   "Refund": {
+    "type": "object",
+    "properties": {
+     "refund_id": {
+      "type": "string"
+     },
+     "payment_id": {
+      "type": "string"
+     },
+     "amount_minor": {
+      "type": "integer",
+      "format": "int64"
+     },
+     "currency": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "PENDING",
+       "SUCCEEDED",
+       "FAILED",
+       "UNKNOWN"
+      ]
+     },
+     "failure_code": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "refund_id",
+     "status"
+    ]
+   }
+  }
+ }
+}

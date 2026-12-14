@@ -13,6 +13,8 @@ import javax.sql.DataSource;
 public final class StoreApp {
     private final Db db;
     private final String paygridUrl, secretKey, publishableKey, webhookSecret, corsOrigins;
+    private final LoginGuard guard = new LoginGuard(5, 900_000, 900_000);
+    private final String metricsToken;
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(3)).build();
 
@@ -23,6 +25,7 @@ public final class StoreApp {
         publishableKey = value(env, "SEED_PUBLISHABLE_KEY", "pg_test_pk_novastore_sandbox_only");
         webhookSecret = value(env, "SEED_WEBHOOK_SECRET", "whsec_sandbox_only_change_me");
         corsOrigins = value(env, "CORS_ORIGINS", "http://localhost:5175");
+        metricsToken = value(env, "METRICS_TOKEN", "");
     }
 
     private static String value(Function<String, String> env, String key, String def) {
@@ -36,10 +39,15 @@ public final class StoreApp {
                     UUID.randomUUID().toString(), "shopper@novastore.test", Crypto.hashPassword("shopper12345"));
     }
 
-    private Object login(String email, String password) {
+    private Object login(String email, String password, String ip) {
+        String attempt = email + "|" + ip;
+        guard.check(attempt);
         Row u = db.one("SELECT * FROM users WHERE email=?", email);
-        if (u == null || !Crypto.checkPassword(password, u.str("password_hash")))
+        if (!Crypto.verify(password, u == null ? null : u.str("password_hash"))) {
+            guard.failure(attempt);
             throw new ApiException(401, "bad_credentials", "Wrong email or password");
+        }
+        guard.success(attempt);
         String token = Crypto.token("st_");
         db.exec("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?::uuid, now() + interval '8 hours')",
                 Crypto.sha256(token), u.str("id"));
@@ -128,15 +136,22 @@ public final class StoreApp {
 
     public Router router() {
         Router r = new Router(corsOrigins, 600);
+        r.metrics("novastore", metricsToken, () -> {
+            StringBuilder b = new StringBuilder("# HELP store_orders Orders by status.\n# TYPE store_orders gauge\n");
+            for (Row o : db.query("SELECT status, COUNT(*) AS n FROM orders GROUP BY status ORDER BY status"))
+                b.append("store_orders{status=\"").append(Router.esc(o.str("status"))).append("\"} ").append(o.num("n")).append('\n');
+            return b.toString();
+        });
+        r.get("/ready", q -> { db.one("SELECT 1 AS ok"); return Json.map("status", "READY"); });
         r.post("/auth/register", q -> {
             String email = q.text("email").toLowerCase(), password = q.text("password");
             if (password.length() < 8) throw ApiException.invalid("password needs at least 8 characters");
             if (db.exec("INSERT INTO users(id,email,password_hash) VALUES(?::uuid,?,?) ON CONFLICT DO NOTHING",
                     UUID.randomUUID().toString(), email, Crypto.hashPassword(password)) == 0)
                 throw ApiException.conflict("email already registered");
-            return login(email, password);
+            return login(email, password, q.ip);
         });
-        r.post("/auth/login", q -> login(q.text("email").toLowerCase(), q.text("password")));
+        r.post("/auth/login", q -> login(q.text("email").toLowerCase(), q.text("password"), q.ip));
         r.get("/products", q -> db.query("SELECT * FROM products ORDER BY price_minor"));
         r.get("/cart", q -> db.query("SELECT c.product_id,c.quantity,p.name,p.price_minor,p.icon FROM cart_items c "
                 + "JOIN products p ON p.id=c.product_id WHERE c.user_id=?::uuid ORDER BY p.name", user(q)));

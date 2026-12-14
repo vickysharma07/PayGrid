@@ -7,17 +7,22 @@ import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
+import java.util.function.Function;
 
 /** Transactional outbox publisher and signed, retried webhook delivery (at least once). */
 final class Webhooks {
     private static final int MAX_ATTEMPTS = 8;
     private final Db db;
     private final Set<String> allowedHosts;
+    private final Function<String, String> decrypt;
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(2)).followRedirects(HttpClient.Redirect.NEVER).build();
 
-    Webhooks(Db db, String allowedHosts) {
+    Webhooks(Db db, String allowedHosts) { this(db, allowedHosts, s -> s); }
+
+    Webhooks(Db db, String allowedHosts, Function<String, String> decrypt) {
         this.db = db;
+        this.decrypt = decrypt;
         this.allowedHosts = new HashSet<>(Arrays.asList(allowedHosts.split("\\s*,\\s*")));
     }
 
@@ -73,7 +78,7 @@ final class Webhooks {
                 String payload = target.str("payload");
                 HttpRequest request = HttpRequest.newBuilder(URI.create(target.str("url"))).timeout(Duration.ofSeconds(5))
                         .header("Content-Type", "application/json")
-                        .header("PayGrid-Signature", "t=" + t + ",v1=" + Crypto.hmac(target.str("secret"), t + "." + payload))
+                        .header("PayGrid-Signature", "t=" + t + ",v1=" + Crypto.hmac(decrypt.apply(target.str("secret")), t + "." + payload))
                         .POST(HttpRequest.BodyPublishers.ofString(payload)).build();
                 code = http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
                 if (code / 100 != 2) error = "HTTP " + code;

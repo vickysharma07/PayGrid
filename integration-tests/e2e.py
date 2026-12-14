@@ -62,6 +62,16 @@ def check(name, fn):
             fault(bank, "NONE")
 
 
+def fetch(url, headers=None):
+    """Plain-text GET: returns (status, body, response headers)."""
+    req = urllib.request.Request(url, headers=headers or {})
+    try:
+        with OPENER.open(req, timeout=30) as r:
+            return r.status, r.read().decode(), r.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode(), e.headers
+
+
 def wait(fn, seconds=45):
     end = time.time() + seconds
     while True:
@@ -305,6 +315,72 @@ def webhooks_delivered():
                      for d in ok("GET", PLATFORM + "/v1/webhook-deliveries", token=merchant)))
 
 
+def register(name="Tools Co"):
+    email = f"{uuid.uuid4().hex[:12]}@tools.test"
+    token = ok("POST", PLATFORM + "/v1/auth/register", {"email": email, "password": "password123", "business_name": name})["token"]
+    return email, token
+
+
+def operations():
+    for url in [PLATFORM, STORE, *BANKS.values()]:
+        status, body, headers = fetch(url + "/ready")
+        assert status == 200 and "READY" in body, url
+        assert headers.get("X-Content-Type-Options") == "nosniff", url
+        assert "frame-ancestors 'none'" in headers.get("Content-Security-Policy", ""), url
+        status, text, _ = fetch(url + "/metrics")
+        assert status == 200 and "http_requests_total" in text, url
+    _, text, _ = fetch(PLATFORM + "/metrics")
+    assert 'paygrid_payments{status="SUCCEEDED"}' in text and "paygrid_provider_circuit_open" in text
+    _, text, _ = fetch(BANKS["NOVA"] + "/metrics")
+    assert 'bank_operations{bank="NOVA",outcome="SUCCEEDED"}' in text
+    status, text, _ = fetch(PLATFORM + "/openapi.json")
+    assert status == 200 and "/v1/payments" in json.loads(text)["paths"]
+
+
+def lockout():
+    email, _ = register()
+    for _ in range(5):
+        assert call("POST", PLATFORM + "/v1/auth/login", {"email": email, "password": "wrong-password"})[0] == 401
+    assert call("POST", PLATFORM + "/v1/auth/login", {"email": email, "password": "wrong-password"})[0] == 429
+    assert call("POST", PLATFORM + "/v1/auth/login", {"email": email, "password": "password123"})[0] == 429, "locked even for the right password"
+    other, _ = register()  # another account from the same address is unaffected
+    assert call("POST", PLATFORM + "/v1/auth/login", {"email": other, "password": "password123"})[0] == 200
+    for _ in range(5):
+        call("POST", BANKS["NOVA"] + "/api/login", {"email": "nobody@bank.test", "password": "x"})
+    assert call("POST", BANKS["NOVA"] + "/api/login", {"email": "nobody@bank.test", "password": "x"})[0] == 429
+
+
+def settings_and_password():
+    email, token = register("Tools Co")
+    assert ok("GET", PLATFORM + "/v1/settings", token=token)["name"] == "Tools Co"
+    ok("PUT", PLATFORM + "/v1/settings", {"business_name": "Renamed Co"}, token)
+    assert ok("GET", PLATFORM + "/v1/settings", token=token)["name"] == "Renamed Co"
+    second = ok("POST", PLATFORM + "/v1/auth/login", {"email": email, "password": "password123"})["token"]
+    assert call("POST", PLATFORM + "/v1/auth/password", {"current_password": "nope-nope", "new_password": "newpassword1"}, token)[0] == 422
+    assert call("POST", PLATFORM + "/v1/auth/password", {"current_password": "password123", "new_password": "short"}, token)[0] == 422
+    ok("POST", PLATFORM + "/v1/auth/password", {"current_password": "password123", "new_password": "newpassword1"}, token)
+    assert call("GET", PLATFORM + "/v1/settings", token=token)[0] == 200, "this session stays signed in"
+    assert call("GET", PLATFORM + "/v1/settings", token=second)[0] == 401, "other sessions are signed out"
+    assert call("POST", PLATFORM + "/v1/auth/login", {"email": email, "password": "password123"})[0] == 401
+    assert call("POST", PLATFORM + "/v1/auth/login", {"email": email, "password": "newpassword1"})[0] == 200
+    assert call("GET", PLATFORM + "/v1/settings", token=SK)[0] == 401, "API keys cannot open dashboard settings"
+
+
+def reports():
+    evil = "=cmd|' /C calc'!A0"
+    create(1234, order=evil)
+    customers = ok("GET", PLATFORM + "/v1/customers", token=merchant)
+    assert customers and all(len(c["account_ending"]) == 4 for c in customers)
+    providers = {r["provider"]: r for r in ok("GET", PLATFORM + "/v1/reports/providers", token=merchant)}
+    assert providers["NOVA"]["attempts"] >= providers["NOVA"]["succeeded"] > 0
+    assert ok("GET", PLATFORM + "/v1/reports/failures", token=merchant)
+    status, text, headers = fetch(PLATFORM + "/v1/transactions.csv", {"Authorization": "Bearer " + SK})
+    assert status == 200 and headers.get("Content-Type", "").startswith("text/csv")
+    assert text.splitlines()[0].startswith("payment_id,order_id,amount_minor")
+    assert "'=cmd" in text and ",=cmd" not in text, "formula injection must be neutralised"
+    assert fetch(PLATFORM + "/v1/transactions.csv")[0] == 401
+
+
 for name, fn in [
     ("store purchase, signed webhook and refund", store_flow),
     ("idempotent create (40 concurrent) and 409 on mismatch", idempotency),
@@ -322,6 +398,10 @@ for name, fn in [
     ("reconciliation detects an injected mismatch", reconciliation),
     ("settled funds cannot also be refunded", settlement),
     ("webhooks delivered", webhooks_delivered),
+    ("readiness, metrics, security headers and OpenAPI", operations),
+    ("sign-in lockout after repeated failures", lockout),
+    ("settings and password change", settings_and_password),
+    ("customers, reports and safe CSV export", reports),
 ]:
     check(name, fn)
 

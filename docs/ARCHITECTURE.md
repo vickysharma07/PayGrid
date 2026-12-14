@@ -37,8 +37,8 @@ Bank: `/internal/transfers`, `/internal/operations/{ref}[/void]`, `/internal/ref
 
 ## Threats considered, and known gaps
 Covered: tenant isolation, hashed keys and sessions, revocation, scoped checkout token, webhook HMAC with replay
-window, SSRF checks on webhook URLs, admin-only fault controls, CORS allowlist.
+window, SSRF checks on webhook URLs, admin-only fault controls, CORS allowlist, login lockout (5 failures per 15 minutes per email+IP; in memory, per process, reset on restart), webhook secrets encrypted with AES-256-GCM (key from `WEBHOOK_ENC_KEY`; rows written by older versions stay plaintext and still work), security headers on every response, CSV export neutralises formula cells.
 
-Gaps: plain HTTP; public seed passwords and default secrets; webhook secrets stored unencrypted; no login lockout;
+Gaps: plain HTTP; public seed passwords and default secrets; encryption key defaults to a public sandbox value; `/metrics` is open unless `METRICS_TOKEN` is set;
 dashboard tokens kept in localStorage; SSRF check is open to DNS rebinding; allowlisted local hosts accept any port;
 per-process rate limit and routing metrics; one shared service key for all banks. Do not expose this to a network.
