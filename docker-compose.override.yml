@@ -1,0 +1,6 @@
+services:
+  platform:
+    environment:
+      WEBHOOK_ALLOWED_HOSTS: store,host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
