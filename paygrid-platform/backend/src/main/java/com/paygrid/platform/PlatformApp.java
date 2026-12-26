@@ -65,7 +65,7 @@ public final class PlatformApp {
     }
 
     private void seed() {
-        db.exec("INSERT INTO merchants(id,name) VALUES('mer_novastore','NovaStore (demo)') ON CONFLICT DO NOTHING");
+        db.exec("INSERT INTO merchants(id,name) VALUES('mer_novastore','Twiggy') ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name");
         user("admin@paygrid.test", "admin12345", null, "ADMIN");
         user("merchant@novastore.test", "merchant12345", "mer_novastore", "MERCHANT");
         key("mer_novastore", "SECRET", get("SEED_SECRET_KEY", "pg_test_sk_novastore_sandbox_only"));

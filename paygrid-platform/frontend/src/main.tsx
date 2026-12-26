@@ -4,7 +4,7 @@ import '@fontsource-variable/instrument-sans';
 import './index.css';
 import { AreaChart, Button, Card, Form, Notice, Stat, StatusBars, Status, Table, TestBanner, money, paise, request, store, useAction, useHash, useLoad } from './ui';
 
-const API = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
+const API = import.meta.env.VITE_API_URL ?? `${window.location.protocol}//${window.location.hostname}:8080`;
 type Session = { token: string; email: string; role: 'MERCHANT' | 'ADMIN' };
 let session: Session | null = JSON.parse(store.get('pg_session') ?? 'null');
 const api = <T = any,>(path: string, method = 'GET', body?: unknown, headers?: Record<string, string>) =>
@@ -442,10 +442,14 @@ function Checkout({ route }: { route: string }) {
     if (d && d.status !== 'CREATED') tell({ type: 'paygrid:result', paymentId: d.payment_id, status: d.status });
     if (d?.status === 'PENDING_VERIFICATION') { const t = setTimeout(view.reload, 2000); return () => clearTimeout(t); }
   }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
-  const device = () => { let v = store.get('pg_device'); if (!v) { v = crypto.randomUUID(); store.set('pg_device', v); } return v; };
+  useEffect(() => {
+    if (d?.status !== 'SUCCEEDED') return;
+    const t = setTimeout(() => tell({ type: 'paygrid:done' }), 1800);
+    return () => clearTimeout(t);
+  }, [d?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  const device = () => { let v = store.get('pg_device'); if (!v) { v = crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`; store.set('pg_device', v); } return v; };
   return (
     <div className="min-h-screen bg-white">
-      <TestBanner />
       <div className="p-5 max-w-md mx-auto">
         <Notice error={view.error} />
         {d && <>
@@ -458,12 +462,11 @@ function Checkout({ route }: { route: string }) {
                 await api(`/v1/payments/${d.payment_id}/confirm`, 'POST', { ...v, device_id: device(), country: 'IN' }, { 'X-Checkout-Token': sessionId });
                 view.reload();
               })} />
-            <p className="text-xs text-slate-500 mt-3">Seed account NOVA-1001 or RAIL-1001, code 424242. Never enter real bank details.</p>
-          </> : <>
-            <p className="mb-2"><Status value={d.status} /></p>
-            <p className="text-sm text-slate-600">{d.status === 'PENDING_VERIFICATION' ? 'Confirming with the bank. Do not pay again.' : d.failure_code ?? 'Done.'}</p>
-            <Button className="mt-4" onClick={() => tell({ type: 'paygrid:done' })}>Return to merchant</Button>
-          </>}
+          </> : <div className="text-center pt-4" role="status">
+            <div className={`mx-auto mb-3 h-14 w-14 rounded-full flex items-center justify-center text-2xl ${d.status === 'SUCCEEDED' ? 'bg-emerald-100 text-emerald-700' : d.status === 'PENDING_VERIFICATION' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{d.status === 'SUCCEEDED' ? '✓' : d.status === 'PENDING_VERIFICATION' ? '…' : '✕'}</div>
+            <p className="text-lg font-semibold">{d.status === 'SUCCEEDED' ? 'Payment successful' : d.status === 'PENDING_VERIFICATION' ? 'Confirming your payment' : 'Payment failed'}</p>
+            <p className="text-sm text-slate-500 mt-1">{d.status === 'SUCCEEDED' ? 'Taking you back to your order…' : d.status === 'PENDING_VERIFICATION' ? 'Please do not pay again.' : 'Close this window and try again.'}</p>
+          </div>}
           {notice}
         </>}
       </div>
